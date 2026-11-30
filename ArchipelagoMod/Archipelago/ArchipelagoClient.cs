@@ -95,9 +95,11 @@ namespace WordPlayArchipelago.Archipelago
 
             try
             {
-                Plugin.Logger.LogInfo($"[ArchipelagoClient] Connecting to WebSocket at {host}:{port} as '{slotName}'...");
+                Plugin.Logger.LogInfo($"[ArchipelagoClient] Connecting to Archipelago at {host}:{port} as '{slotName}'...");
 
-                var session = ArchipelagoSessionFactory.CreateSession(new Uri($"ws://{host}:{port}"));
+                var session = host.Contains("://")
+                    ? ArchipelagoSessionFactory.CreateSession(new Uri($"{host}:{port}"))
+                    : ArchipelagoSessionFactory.CreateSession(host, port);
 
                 var roomInfo = await session.ConnectAsync();
                 SeedName = roomInfo.SeedName ?? "";
@@ -281,8 +283,8 @@ namespace WordPlayArchipelago.Archipelago
             {
                 IsConnecting = false;
                 IsConnected = false;
-                LastError = ex.Message;
-                Plugin.Logger.LogError($"[ArchipelagoClient] Exception during Archipelago connection: {ex.Message}");
+                LastError = ex.InnerException != null ? $"{ex.Message} ({ex.InnerException.Message})" : ex.Message;
+                Plugin.Logger.LogError($"[ArchipelagoClient] Exception during Archipelago connection: {ex}");
                 OnConnectionStatusChanged?.Invoke();
                 onComplete?.Invoke(false, LastError);
             }
