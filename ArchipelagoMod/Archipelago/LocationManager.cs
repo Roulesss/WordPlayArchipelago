@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Archipelago.MultiClient.Net.Enums;
 
 namespace WordPlayArchipelago.Archipelago
 {
@@ -14,6 +15,7 @@ namespace WordPlayArchipelago.Archipelago
         // Tracks locations shown in recent shops to avoid immediate repetition on reroll/retry
         private static readonly HashSet<long> PreviousShopLocations = new HashSet<long>();
         private static int _runCounter = 0;
+        private static int _progSinceOther = 0;
         private static readonly System.Random _rng = new System.Random();
 
         // Round completion location ID (supports up to Marathon 20 rounds)
@@ -30,7 +32,7 @@ namespace WordPlayArchipelago.Archipelago
 
         public static bool IsShopLocation(long locationId)
         {
-            return locationId >= 91101 && locationId <= 91157;
+            return (locationId >= 91101 && locationId <= 91157) || (locationId >= 91401 && locationId <= 91643);
         }
 
         public static string? GetLocationName(long locationId)
@@ -39,9 +41,9 @@ namespace WordPlayArchipelago.Archipelago
             {
                 return $"Round {locationId - 91000} Clear";
             }
-            if (locationId >= 91101 && locationId <= 91157)
+            if (IsShopLocation(locationId))
             {
-                return "Round Shop Choice";
+                return "Shop Check";
             }
             foreach (var kvp in WordScoreMilestones)
             {
@@ -147,24 +149,56 @@ namespace WordPlayArchipelago.Archipelago
 
             List<long> picked = new List<long>();
 
-            // 1. Fresh unchecked locations (not in toAvoid)
+            bool IsProgression(long id) =>
+                client != null &&
+                client.ScoutedLocations.TryGetValue(id, out var info) &&
+                info.Flags.HasFlag(ItemFlags.Advancement);
+
+            // 1. Fresh unchecked locations (not in toAvoid), prioritizing Advancement (progression) checks
+            // while ensuring at least 1 in 5 choices is non-progression when available.
             var freshUnchecked = uncheckedLocations.Where(id => !toAvoid.Contains(id)).ToList();
-            Shuffle(freshUnchecked, rng);
-            foreach (var loc in freshUnchecked)
+            var freshProg = new Queue<long>(freshUnchecked.Where(IsProgression).OrderBy(_ => rng.Next()));
+            var freshOther = new Queue<long>(freshUnchecked.Where(id => !IsProgression(id)).OrderBy(_ => rng.Next()));
+
+            while (picked.Count < count && (freshProg.Count > 0 || freshOther.Count > 0))
             {
-                if (picked.Count >= count) break;
-                picked.Add(loc);
+                bool pickOther = freshProg.Count == 0 ||
+                                 (freshOther.Count > 0 && (_progSinceOther >= 4 || rng.Next(5) == 0));
+
+                if (pickOther)
+                {
+                    picked.Add(freshOther.Dequeue());
+                    _progSinceOther = 0;
+                }
+                else
+                {
+                    picked.Add(freshProg.Dequeue());
+                    _progSinceOther++;
+                }
             }
 
-            // 2. If more are needed, take from remaining unchecked locations
+            // 2. If more are needed, take from remaining unchecked locations (same 4:1 progression/other balance)
             if (picked.Count < count && uncheckedLocations.Count > picked.Count)
             {
                 var remainingUnchecked = uncheckedLocations.Where(id => !picked.Contains(id)).ToList();
-                Shuffle(remainingUnchecked, rng);
-                foreach (var loc in remainingUnchecked)
+                var remProg = new Queue<long>(remainingUnchecked.Where(IsProgression).OrderBy(_ => rng.Next()));
+                var remOther = new Queue<long>(remainingUnchecked.Where(id => !IsProgression(id)).OrderBy(_ => rng.Next()));
+
+                while (picked.Count < count && (remProg.Count > 0 || remOther.Count > 0))
                 {
-                    if (picked.Count >= count) break;
-                    picked.Add(loc);
+                    bool pickOther = remProg.Count == 0 ||
+                                     (remOther.Count > 0 && (_progSinceOther >= 4 || rng.Next(5) == 0));
+
+                    if (pickOther)
+                    {
+                        picked.Add(remOther.Dequeue());
+                        _progSinceOther = 0;
+                    }
+                    else
+                    {
+                        picked.Add(remProg.Dequeue());
+                        _progSinceOther++;
+                    }
                 }
             }
 

@@ -223,7 +223,7 @@ namespace WordPlayArchipelago.Patches
         {
             if (!ArchipelagoClient.IsArchipelagoRun) return;
 
-            int maxLen = ItemManager.UnlockedWordLength;
+            int maxLen = ItemManager.EffectiveWordLength;
             __instance.longestAllowedWord = maxLen;
 
             if (__instance.tileHolderScripts != null)
@@ -261,7 +261,7 @@ namespace WordPlayArchipelago.Patches
         {
             if (ArchipelagoClient.IsArchipelagoRun && __instance.submissionSlot)
             {
-                if (__instance.submissionID >= ItemManager.UnlockedWordLength)
+                if (__instance.submissionID >= ItemManager.EffectiveWordLength)
                 {
                     DOTween.Kill(__instance);
                     __instance.transform.DOKill();
@@ -287,7 +287,7 @@ namespace WordPlayArchipelago.Patches
         {
             if (!ArchipelagoClient.IsArchipelagoRun) return;
 
-            int maxLen = ItemManager.UnlockedWordLength;
+            int maxLen = ItemManager.EffectiveWordLength;
             __instance.longestAllowedWord = maxLen;
 
             if (maxLen < 10 && __instance.tileHolderScripts != null)
@@ -370,7 +370,7 @@ namespace WordPlayArchipelago.Patches
         {
             if (ArchipelagoClient.IsArchipelagoRun && __instance != null)
             {
-                if (__instance.numberOfFilledTiles >= 10 && ItemManager.UnlockedWordLength > 10 && !__instance.ElevenPlusShowing)
+                if (__instance.numberOfFilledTiles >= 10 && ItemManager.EffectiveWordLength > 10 && !__instance.ElevenPlusShowing)
                 {
                     __instance.ShowAllSubmissionHolders();
                 }
@@ -386,9 +386,10 @@ namespace WordPlayArchipelago.Patches
         {
             if (Plugin.Instance.Client.IsConnected && ArchipelagoClient.IsArchipelagoRun)
             {
-                if (__instance.longestAllowedWord != ItemManager.UnlockedWordLength)
+                int effectiveLen = ItemManager.EffectiveWordLength;
+                if (__instance.longestAllowedWord != effectiveLen)
                 {
-                    __instance.longestAllowedWord = ItemManager.UnlockedWordLength;
+                    __instance.longestAllowedWord = effectiveLen;
                 }
             }
         }
@@ -410,10 +411,11 @@ namespace WordPlayArchipelago.Patches
                         if (t != null) tileCount++;
                     }
 
-                    if (tileCount > ItemManager.UnlockedWordLength)
+                    int effectiveLen = ItemManager.EffectiveWordLength;
+                    if (tileCount > effectiveLen)
                     {
-                        Plugin.Logger.LogWarning($"[SubmitWord] Blocked word submission: {tileCount} tiles exceeds AP unlocked limit of {ItemManager.UnlockedWordLength}!");
-                        Plugin.Instance.UI.ShowBanner($"Word Too Long! Max length is {ItemManager.UnlockedWordLength}", Color.red, 3f);
+                        Plugin.Logger.LogWarning($"[SubmitWord] Blocked word submission: {tileCount} tiles exceeds allowed limit of {effectiveLen}!");
+                        Plugin.Instance.UI.ShowBanner($"Word Too Long! Max length is {effectiveLen}", Color.red, 3f);
                         return false;
                     }
                 }
@@ -431,7 +433,7 @@ namespace WordPlayArchipelago.Patches
             try
             {
                 var list = Traverse.Create(__instance).Field("whichButtonToGoTo").GetValue<List<Button>>();
-                int targetIndex = ArchipelagoClient.IsArchipelagoRun ? ItemManager.UnlockedWordLength : (LogicManagerScript.Instance?.allowedNumberOfLetters ?? 0);
+                int targetIndex = ArchipelagoClient.IsArchipelagoRun ? ItemManager.EffectiveWordLength : (LogicManagerScript.Instance?.allowedNumberOfLetters ?? 0);
                 if (list == null || targetIndex < 0 || targetIndex >= list.Count)
                 {
                     return false;
@@ -461,7 +463,7 @@ namespace WordPlayArchipelago.Patches
             try
             {
                 var list = Traverse.Create(__instance).Field("whichButtonToGoTo").GetValue<List<Button>>();
-                int targetIndex = ArchipelagoClient.IsArchipelagoRun ? ItemManager.UnlockedWordLength : (LogicManagerScript.Instance?.allowedNumberOfLetters ?? 0);
+                int targetIndex = ArchipelagoClient.IsArchipelagoRun ? ItemManager.EffectiveWordLength : (LogicManagerScript.Instance?.allowedNumberOfLetters ?? 0);
                 if (list == null || targetIndex < 0 || targetIndex >= list.Count)
                 {
                     return false;

@@ -8,6 +8,15 @@ class LocationData(NamedTuple):
     code: int
 
 BASE_LOCATION_ID = 91000
+MAX_SHOP_CHECKS = 300
+
+def get_shop_check_code(index: int) -> int:
+    """Returns the location ID for 1-based Shop Check #index.
+    #1-#57 use 91101-91157; #58+ continue at 91401+ to avoid milestone IDs (91201-91309).
+    """
+    if index <= 57:
+        return BASE_LOCATION_ID + 100 + index
+    return BASE_LOCATION_ID + 400 + (index - 57)
 
 # Complete Master Location Table (All possible locations across all gamemodes)
 all_location_data_table: Dict[str, LocationData] = {}
@@ -16,11 +25,9 @@ all_location_data_table: Dict[str, LocationData] = {}
 for r in range(1, 21):
     all_location_data_table[f"Round {r} Clear"] = LocationData(BASE_LOCATION_ID + r)
 
-# 2. Shop Draft Purchases (Rounds 1 to 19, 3 cards each)
-for r in range(1, 20):
-    for c in range(1, 4):
-        code = BASE_LOCATION_ID + 100 + ((r - 1) * 3) + c
-        all_location_data_table[f"Round Shop Choice #{((r - 1) * 3) + c}"] = LocationData(code)
+# 2. Shop Checks (Shop Check #1 to #MAX_SHOP_CHECKS)
+for idx in range(1, MAX_SHOP_CHECKS + 1):
+    all_location_data_table[f"Shop Check #{idx}"] = LocationData(get_shop_check_code(idx))
 
 # 3. Word Score Milestones (Points on a single word)
 word_score_milestones = [
@@ -53,30 +60,20 @@ for name, code in run_score_milestones:
     all_location_data_table[name] = LocationData(code)
 
 
-def get_locations_for_difficulty(difficulty_name: str) -> Dict[str, LocationData]:
-    """Returns the subset of active locations for a specific game difficulty."""
+def get_locations_for_pool_size(difficulty_name: str, target_total_locations: int) -> Dict[str, LocationData]:
+    """Returns active locations for a run, scaling Shop Checks to match target_total_locations."""
     diff = difficulty_name.lower()
 
     if diff == "easy":
         rounds = 10
-        word_count = 6   # up to 500
-        run_count = 6    # up to 3000
     elif diff in ("normal", "hard"):
         rounds = 12
-        word_count = 7   # up to 650
-        run_count = 7    # up to 4000
     elif diff == "legendary":
         rounds = 14
-        word_count = 8   # up to 800
-        run_count = 8    # up to 5000
     elif diff == "marathon":
         rounds = 20
-        word_count = 9   # up to 1000
-        run_count = 9    # up to 7500
     else:
         rounds = 12
-        word_count = 7
-        run_count = 7
 
     active_locations: Dict[str, LocationData] = {}
 
@@ -85,20 +82,21 @@ def get_locations_for_difficulty(difficulty_name: str) -> Dict[str, LocationData
         name = f"Round {r} Clear"
         active_locations[name] = all_location_data_table[name]
 
-    # Shop Purchases (Rounds 1 to rounds - 1)
-    for r in range(1, rounds):
-        for c in range(1, 4):
-            name = f"Round Shop Choice #{((r - 1) * 3) + c}"
-            active_locations[name] = all_location_data_table[name]
-
-    # Word Score Milestones
-    for i in range(word_count):
-        name = word_score_milestones[i][0]
+    # All Word Score Milestones
+    for name, _ in word_score_milestones:
         active_locations[name] = all_location_data_table[name]
 
-    # Run Score Milestones
-    for i in range(run_count):
-        name = run_score_milestones[i][0]
+    # All Run Score Milestones
+    for name, _ in run_score_milestones:
+        active_locations[name] = all_location_data_table[name]
+
+    # Fill remaining needed locations with Shop Checks
+    shop_needed = max(0, target_total_locations - len(active_locations))
+    if shop_needed > MAX_SHOP_CHECKS:
+        shop_needed = MAX_SHOP_CHECKS
+
+    for idx in range(1, shop_needed + 1):
+        name = f"Shop Check #{idx}"
         active_locations[name] = all_location_data_table[name]
 
     return active_locations

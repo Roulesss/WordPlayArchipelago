@@ -51,6 +51,25 @@ class TrapChance(Range):
     range_end = 100
     default = 20
 
+class FillerCopies(Range):
+    """
+    Number of copies of each filler item type to include in the item pool (6 filler types total, so 6 * N items).
+    Trap Chance converts this percentage of the resulting filler items into traps.
+
+    Recommendations based on your other options:
+    - No perks locked (default): 2-4 copies (12-24 filler/trap items) is plenty for 1-2 wins.
+    - Locking some perks (e.g. only Tile Changes/Additions): 4-6 copies (24-36 items) so helpful
+      consumables (+1 Play, +1 Refresh, +5/+10 Score) don't dry up if you fail early runs.
+    - Locking ALL perks (Lock Modifiers + Tile Changes + Tile Additions = up to 163 perks):
+      8-12+ copies (48-72+ items) is strongly recommended. Without enough filler, consumables
+      can get buried in the pool or burned in your first 1-2 failed runs, leaving retries much
+      harder. Increase further if Wins Required >= 3 or Trap Chance >= 30%.
+    """
+    display_name = "Filler Copies Per Type"
+    range_start = 0
+    range_end = 20
+    default = 3
+
 class LockModifiers(Toggle):
     """
     If enabled, all modifiers are individually locked behind Archipelago checks.
@@ -107,6 +126,7 @@ class WordPlayOptions(PerGameCommonOptions):
     difficulty: Difficulty
     wins_required: WinsRequired
     starting_word_length: StartingWordLength
+    filler_copies: FillerCopies
     trap_chance: TrapChance
     death_link: DeathLink
     lock_modifiers: LockModifiers

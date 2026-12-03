@@ -53,7 +53,7 @@ namespace WordPlayArchipelago.Patches
                 locationId = LocationManager.GetShopPurchaseLocationId(round, cardID);
             }
 
-            string locTitle = LocationManager.IsShopLocation(locationId) ? "Round Shop Choice" : (LocationManager.GetLocationName(locationId) ?? "Round Shop Choice");
+            string locTitle = LocationManager.IsShopLocation(locationId) ? "Shop Check" : (LocationManager.GetLocationName(locationId) ?? "Shop Check");
             string desc = locTitle;
             if (client.ScoutedLocations.TryGetValue(locationId, out var scouted))
             {
@@ -66,7 +66,7 @@ namespace WordPlayArchipelago.Patches
                 if (!string.IsNullOrEmpty(locName)) desc = locName!;
             }
 
-            Plugin.Logger?.LogInfo($"Player purchased Round Shop Choice on Round {round}! Checking Location #{locationId} ({desc})...");
+            Plugin.Logger?.LogInfo($"Player purchased Shop Check on Round {round}! Checking Location #{locationId} ({desc})...");
             client.CheckLocation(locationId, desc);
         }
     }
@@ -513,7 +513,7 @@ namespace WordPlayArchipelago.Patches
                     }
                     else
                     {
-                        string locName = LocationManager.IsShopLocation(locationId) ? "Round Shop Choice" : (LocationManager.GetLocationName(locationId) ?? "Round Shop Choice");
+                        string locName = LocationManager.IsShopLocation(locationId) ? "Shop Check" : (LocationManager.GetLocationName(locationId) ?? "Shop Check");
                         descField.text = $"<size=120%><color=#00FFFF><b>Archipelago Item</b></color></size>\n\n<size=85%>{locName}</size>\n\n<size=75%><color=#AAAAAA>Choose to check this location</color></size>";
                     }
                 }

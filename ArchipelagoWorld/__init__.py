@@ -6,7 +6,7 @@ from .Items import (
     WordPlayItem, item_data_table, filler_items, trap_items
 )
 from .Locations import (
-    WordPlayLocation, all_location_data_table, get_locations_for_difficulty
+    WordPlayLocation, all_location_data_table, get_locations_for_pool_size
 )
 from .Options import WordPlayOptions
 from .Rules import set_rules
@@ -19,6 +19,7 @@ class WordPlayWebWorld(WebWorld):
             "difficulty": "normal",
             "wins_required": 1,
             "starting_word_length": 5,
+            "filler_copies": 3,
             "trap_chance": 20,
             "death_link": False,
         },
@@ -26,6 +27,7 @@ class WordPlayWebWorld(WebWorld):
             "difficulty": "easy",
             "wins_required": 1,
             "starting_word_length": 6,
+            "filler_copies": 3,
             "trap_chance": 10,
             "death_link": False,
         },
@@ -33,6 +35,7 @@ class WordPlayWebWorld(WebWorld):
             "difficulty": "marathon",
             "wins_required": 1,
             "starting_word_length": 4,
+            "filler_copies": 6,
             "trap_chance": 30,
             "death_link": True,
         },
@@ -72,11 +75,50 @@ class WordPlayWorld(World):
             cnt = min(self.options.starting_tile_additions.value, len(all_additions))
             self.starting_unlocked_tile_additions = list(self.random.sample(all_additions, cnt))
 
+        # Build the full item list first so create_regions can size Shop Checks to match it 1-to-1
+        self.planned_item_names: List[str] = []
+
+        # 1. Fixed progression & useful items (quantity > 0)
+        for name, data in item_data_table.items():
+            if data.quantity > 0:
+                for _ in range(data.quantity):
+                    self.planned_item_names.append(name)
+
+        # 2. All locked perk unlock items (no truncation)
+        if self.options.lock_modifiers:
+            for gm in modifier_items:
+                if gm not in self.starting_unlocked_modifiers:
+                    self.planned_item_names.append(modifier_items[gm][0])
+
+        if self.options.lock_tile_changes:
+            for gc in tile_change_items:
+                if gc not in self.starting_unlocked_tile_changes:
+                    self.planned_item_names.append(tile_change_items[gc][0])
+
+        if self.options.lock_tile_additions:
+            for ga in tile_addition_items:
+                if ga not in self.starting_unlocked_tile_additions:
+                    self.planned_item_names.append(tile_addition_items[ga][0])
+
+        # 3. Filler copies per type, with trap_chance% converted into traps
+        copies = self.options.filler_copies.value
+        filler_pool: List[str] = [name for name in filler_items for _ in range(copies)]
+        trap_percentage = self.options.trap_chance.value
+        num_traps = round(len(filler_pool) * trap_percentage / 100)
+        self.random.shuffle(filler_pool)
+        for i in range(num_traps):
+            filler_pool[i] = self.random.choice(trap_items)
+
+        self.planned_item_names.extend(filler_pool)
+
     def create_regions(self) -> None:
         menu_region = Region("Menu", self.player, self.multiworld)
         board_region = Region("Game Board", self.player, self.multiworld)
 
-        active_locations = get_locations_for_difficulty(self.options.difficulty.current_key)
+        active_locations = get_locations_for_pool_size(
+            self.options.difficulty.current_key,
+            len(self.planned_item_names),
+        )
 
         for loc_name, loc_data in active_locations.items():
             location = WordPlayLocation(self.player, loc_name, loc_data.code, board_region)
@@ -90,54 +132,7 @@ class WordPlayWorld(World):
         self.multiworld.regions.append(board_region)
 
     def create_items(self) -> None:
-        itempool: List[WordPlayItem] = []
-
-        # Add fixed progression & useful items (quantity > 0)
-        for name, data in item_data_table.items():
-            if data.quantity > 0:
-                for _ in range(data.quantity):
-                    itempool.append(self.create_item(name))
-
-        # Collect candidate unlock items
-        candidate_unlock_items: List[str] = []
-        if self.options.lock_modifiers:
-            for gm in modifier_items:
-                if gm not in self.starting_unlocked_modifiers:
-                    candidate_unlock_items.append(modifier_items[gm][0])
-
-        if self.options.lock_tile_changes:
-            for gc in tile_change_items:
-                if gc not in self.starting_unlocked_tile_changes:
-                    candidate_unlock_items.append(tile_change_items[gc][0])
-
-        if self.options.lock_tile_additions:
-            for ga in tile_addition_items:
-                if ga not in self.starting_unlocked_tile_additions:
-                    candidate_unlock_items.append(tile_addition_items[ga][0])
-
-        self.random.shuffle(candidate_unlock_items)
-
-        # Place candidate unlock items up to remaining_slots
-        active_locations = get_locations_for_difficulty(self.options.difficulty.current_key)
-        total_locations = len(active_locations)
-        remaining_slots = total_locations - len(itempool)
-
-        unlocks_to_add = candidate_unlock_items[:remaining_slots]
-        for name in unlocks_to_add:
-            itempool.append(self.create_item(name))
-
-        # Fill any remaining slots with filler and traps
-        remaining_slots = total_locations - len(itempool)
-        trap_percentage = self.options.trap_chance.value
-
-        for _ in range(max(0, remaining_slots)):
-            if self.random.randint(1, 100) <= trap_percentage:
-                chosen_trap = self.random.choice(trap_items)
-                itempool.append(self.create_item(chosen_trap))
-            else:
-                chosen_filler = self.random.choice(filler_items)
-                itempool.append(self.create_item(chosen_filler))
-
+        itempool: List[WordPlayItem] = [self.create_item(name) for name in self.planned_item_names]
         self.multiworld.itempool += itempool
 
     def set_rules(self) -> None:
@@ -154,6 +149,8 @@ class WordPlayWorld(World):
             "wins_required": self.options.wins_required.value,
             "death_link": self.options.death_link.value,
             "starting_word_length": self.options.starting_word_length.value,
+            "filler_copies": self.options.filler_copies.value,
+            "trap_chance": self.options.trap_chance.value,
             "lock_modifiers": bool(self.options.lock_modifiers.value),
             "starting_modifiers": self.options.starting_modifiers.value,
             "lock_tile_changes": bool(self.options.lock_tile_changes.value),

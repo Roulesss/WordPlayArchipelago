@@ -13,6 +13,27 @@ namespace WordPlayArchipelago.Archipelago
         public static int StartingWordLength { get; set; } = 5;
         public static int ProgressiveWordLengthCount { get; set; } = 0;
         public static int UnlockedWordLength => Mathf.Clamp(StartingWordLength + ProgressiveWordLengthCount, 4, 20);
+
+        /// <summary>
+        /// Returns the active maximum word length, respecting both AP's UnlockedWordLength
+        /// and the base game's wordLengthIncreases special round limit.
+        /// </summary>
+        public static int EffectiveWordLength
+        {
+            get
+            {
+                int unlocked = UnlockedWordLength;
+                if (LogicManagerScript.Instance != null &&
+                    LogicManagerScript.Instance.currentSpecialRound != null &&
+                    LogicManagerScript.Instance.currentSpecialRound.wordLengthIncreases &&
+                    LogicManagerScript.Instance.allowedNumberOfLetters > 0 &&
+                    LogicManagerScript.Instance.allowedNumberOfLetters < 20)
+                {
+                    return Math.Min(unlocked, LogicManagerScript.Instance.allowedNumberOfLetters);
+                }
+                return unlocked;
+            }
+        }
         public static int ExtraBoardSlotsReceived { get; set; } = 0;
         public static int AppliedBoardSlots { get; set; } = 0;
         public static int PendingBonusPlays { get; set; } = 0;
@@ -169,7 +190,7 @@ namespace WordPlayArchipelago.Archipelago
 
         public static void ApplyWordLengthRestriction()
         {
-            int maxLen = UnlockedWordLength;
+            int maxLen = EffectiveWordLength;
             Plugin.Logger.LogInfo($"[ItemManager] Applying Word Length Restriction: {maxLen} letters.");
 
             var sub = SubmissionScript.Instance;
