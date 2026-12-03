@@ -376,16 +376,39 @@ namespace WordPlayArchipelago.Patches
     public static class BonusInventoryOnBonusPurchasePatch
     {
         [HarmonyPrefix]
-        public static bool Prefix(BaseBonus bonus, bool fromShop)
+        public static bool Prefix(BonusInventory __instance, BaseBonus bonus, bool fromShop)
         {
+            if (bonus == null) return true;
+
             if (ArchipelagoClient.IsArchipelagoRun && fromShop)
             {
-                if (bonus == null || !UnlockManager.IsBonusUnlocked(bonus))
+                if (!UnlockManager.IsBonusUnlocked(bonus))
                 {
                     Plugin.Logger?.LogInfo($"[BonusInventory] Suppressing vanilla perk grant for '{bonus?.gameObject?.name}' because it is locked or a placeholder check.");
                     return false;
                 }
             }
+
+            // Guard against vanilla off-by-one (numberOfOwnedModifiers <= maximumModifiers)
+            // which can add a 7th modifier when allModifierStubs only has 6 slots, crashing WordIsCorrect.
+            if (bonus.BonusType == BaseBonus.Type.Modifier &&
+                __instance.ownedModifiers != null &&
+                __instance.allModifierStubs != null &&
+                __instance.ownedModifiers.Count >= __instance.allModifierStubs.Count)
+            {
+                Plugin.Logger?.LogWarning($"[BonusInventory] Blocked adding '{bonus.name}' because ownedModifiers ({__instance.ownedModifiers.Count}) >= allModifierStubs ({__instance.allModifierStubs.Count}).");
+                return false;
+            }
+
+            if (bonus.BonusType == BaseBonus.Type.Upgrade &&
+                __instance.ownedUpgrades != null &&
+                __instance.allUpgradeStubs != null &&
+                __instance.ownedUpgrades.Count >= __instance.allUpgradeStubs.Count)
+            {
+                Plugin.Logger?.LogWarning($"[BonusInventory] Blocked adding '{bonus.name}' because ownedUpgrades ({__instance.ownedUpgrades.Count}) >= allUpgradeStubs ({__instance.allUpgradeStubs.Count}).");
+                return false;
+            }
+
             return true;
         }
     }

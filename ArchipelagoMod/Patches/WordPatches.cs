@@ -166,14 +166,14 @@ namespace WordPlayArchipelago.Patches
             // Vowels Zero Score Trap
             if (TrapsManager.VowelsScoreZeroActive && VowelManager.Instance != null && VowelManager.Instance.IsThisTileAVowel(letter))
             {
-                __result = 0f;
+                __result = -1f;
                 return false;
             }
 
             // Bad Letter Slot Trap
             if (TrapsManager.BadSlotIndex >= 0 && tileCount == TrapsManager.BadSlotIndex)
             {
-                __result = 0f;
+                __result = -1f;
                 return false;
             }
 
